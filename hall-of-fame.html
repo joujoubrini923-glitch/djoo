@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hall of Fame — abdelmajid CP</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="site-nav" id="site-nav"></nav>
+
+<header class="page-header">
+  <div class="wrap">
+    <span class="breadcrumb"><a href="index.html">home</a> / hall of fame</span>
+    <h1>Hall of Fame</h1>
+    <p style="max-width:60ch; font-size:16px;">The absolute best from every contest we've run. Honoring the top five finishers, most recent first.</p>
+  </div>
+</header>
+
+<section id="contests-container">
+  <div class="wrap" id="contests-wrap"></div>
+</section>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+(async function() {
+  renderNav('hall-of-fame.html');
+  renderFooter();
+  const { data } = await loadAppData();
+
+  const sorted = [...data.contests].sort((a,b) => new Date(b.date) - new Date(a.date));
+
+  document.getElementById('contests-wrap').innerHTML = sorted.length ? sorted.map(c => {
+    // Grab Top 5 purely based on stored rank
+    const top5 = [...c.leaderboard].sort((a,b) => a.rank - b.rank).slice(0, 5);
+
+    const podiumHtml = top5.map(entry => {
+      const st = studentById(data, entry.studentId);
+      if (!st) return '';
+      const medal = entry.rank === 1 ? '🥇' : entry.rank === 2 ? '🥈' : entry.rank === 3 ? '🥉' : '';
+      return `
+        <div class="rank-card rank-${entry.rank}">
+          <div style="font-family:'JetBrains Mono',monospace; font-size:13px; margin-bottom:16px; font-weight:700; color:var(--text); opacity:0.8;">${medal} RANK ${entry.rank}</div>
+          ${avatarHtml(st.name, st.photo, st.score, 'podium-avatar')}
+          <div style="font-weight:700; font-size:18px; margin-bottom:4px;">${st.name}</div>
+          <div class="mono" style="font-size:13px; color:var(--dim); margin-bottom:12px;">@${st.handle||'unset'}</div>
+        </div>`;
+    }).join('');
+
+    return `
+      <div class="contest-block">
+        <h3 style="margin-bottom:6px;">${c.name}</h3>
+        <span class="contest-date">${c.date}</span>
+        <div class="top5-grid">${podiumHtml}</div>
+      </div>`;
+  }).join('') : '<div class="empty">No contests logged yet — add one from Admin.</div>';
+})();
+</script>
+</body>
+</html>

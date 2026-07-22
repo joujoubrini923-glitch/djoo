@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — abdelmajid CP</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="site-nav" id="site-nav"></nav>
+
+<div id="lock-view" class="wrap lock-screen" style="display:none;">
+  <span class="eyebrow">// coach access only</span>
+  <h1 style="font-size:32px;">Enter admin password</h1>
+  <input type="password" id="pass-input" placeholder="Password" autocomplete="current-password">
+  <button class="btn btn-primary" id="unlock-btn" style="margin-top: 14px;">Unlock Dashboard</button>
+  <p id="pass-error" style="color:var(--crimson); display:none; font-weight:600;">Wrong password. Try again.</p>
+</div>
+
+<div id="admin-view" style="display:none;">
+  <header class="page-header">
+    <div class="wrap">
+      <span class="breadcrumb"><a href="index.html">home</a> / admin</span>
+      <h1>Coach Dashboard</h1>
+      <p style="max-width:60ch;">Manage your academy data, problem tracking, and access codes here.</p>
+    </div>
+  </header>
+
+  <section style="padding-top:40px;">
+    <div class="wrap">
+      <div class="filter-bar" id="tabs">
+        <button class="chip active" data-tab="coach">Coach</button>
+        <button class="chip" data-tab="groups">Groups</button>
+        <button class="chip" data-tab="students">Students</button>
+        <button class="chip" data-tab="contests">Contests (Ranks)</button>
+        <button class="chip" data-tab="problems">Problems</button>
+        <button class="chip" data-tab="backup">Settings &amp; Backup</button>
+      </div>
+
+      <div id="panel-coach" class="tab-panel"></div>
+      <div id="panel-groups" class="tab-panel" style="display:none;"></div>
+      <div id="panel-students" class="tab-panel" style="display:none;"></div>
+      <div id="panel-contests" class="tab-panel" style="display:none;"></div>
+      <div id="panel-problems" class="tab-panel" style="display:none;"></div>
+      <div id="panel-backup" class="tab-panel" style="display:none;"></div>
+    </div>
+  </section>
+</div>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+renderNav('admin.html');
+renderFooter();
+let data = null;
+
+function showLocked() {
+  document.getElementById('lock-view').style.display = 'flex';
+  document.getElementById('admin-view').style.display = 'none';
+}
+async function showUnlocked() {
+  document.getElementById('lock-view').style.display = 'none';
+  document.getElementById('admin-view').style.display = 'block';
+  const result = await loadAppData();
+  data = result.data;
+  if(!data.settings) data.settings = { problemCode: 'cp123' };
+  renderAll();
+}
+if (isAdminUnlocked()) showUnlocked(); else showLocked();
+
+document.getElementById('unlock-btn').addEventListener('click', tryUnlock);
+document.getElementById('pass-input').addEventListener('keydown', e => { if (e.key === 'Enter') tryUnlock(); });
+function tryUnlock() {
+  const val = document.getElementById('pass-input').value;
+  if (unlockAdmin(val)) { showUnlocked(); }
+  else { document.getElementById('pass-error').style.display = 'block'; }
+}
+
+document.querySelectorAll('#tabs [data-tab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#tabs [data-tab]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.tab-panel').forEach(p => p.style.display = 'none');
+    document.getElementById('panel-' + btn.dataset.tab).style.display = 'block';
+  });
+});
+
+async function persist() {
+  return await saveAppData(data);
+}
+function renderAll() {
+  renderCoachPanel();
+  renderGroupsPanel();
+  renderStudentsPanel();
+  renderContestsPanel();
+  renderProblemsPanel();
+  renderBackupPanel();
+}
+
+function wirePhotoInput(inputEl, onLoaded) {
+  inputEl.addEventListener('change', () => {
+    const file = inputEl.files[0];
+    if (!file) return;
+    if (file.size > 1.5 * 1024 * 1024) {
+      toast('Please use an image under ~1.5MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => onLoaded(reader.result);
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderCoachPanel() {
+  const c = data.coach;
+  const el = document.getElementById('panel-coach');
+  el.innerHTML = `
+    <div class="admin-panel">
+      <h3>Coach profile</h3>
+      <div style="display:flex; gap:24px; align-items:flex-start; margin-bottom:24px; flex-wrap:wrap;">
+        <div id="coach-photo-preview"></div>
+        <div>
+          <label>Photo</label>
+          <input type="file" id="coach-photo-input" accept="image/*">
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Name</label><input id="c-name" value="${c.name}"></div>
+        <div class="field"><label>Title</label><input id="c-title" value="${c.title}"></div>
+        <div class="field"><label>Email</label><input id="c-email" value="${c.email||''}"></div>
+        <div class="field"><label>Years coaching</label><input id="c-years" type="number" value="${c.stats?.years ?? 0}"></div>
+      </div>
+      <div class="field"><label>Bio</label><textarea id="c-bio">${c.bio}</textarea></div>
+      <button class="btn btn-primary" id="save-coach">Save Profile Changes</button>
+    </div>
+  `;
+  renderCoachPhotoPreview();
+  wirePhotoInput(document.getElementById('coach-photo-input'), (dataUrl) => {
+    data.coach.photo = dataUrl; persist(); renderCoachPhotoPreview(); toast('Photo updated');
+  });
+  document.getElementById('save-coach').addEventListener('click', () => {
+    data.coach.name = document.getElementById('c-name').value.trim() || 'Coach';
+    data.coach.title = document.getElementById('c-title').value.trim();
+    data.coach.email = document.getElementById('c-email').value.trim();
+    data.coach.bio = document.getElementById('c-bio').value.trim();
+    data.coach.stats = { ...data.coach.stats, years: Number(document.getElementById('c-years').value) || 0 };
+    persist(); toast('Coach profile saved');
+  });
+}
+function renderCoachPhotoPreview() {
+  const c = data.coach;
+  document.getElementById('coach-photo-preview').innerHTML = c.photo
+    ? `<img src="${c.photo}" style="width:84px;height:84px;border-radius:14px;object-fit:cover;border:2px solid var(--line);box-shadow:0 8px 16px rgba(0,0,0,0.5);">`
+    : `<div style="width:84px;height:84px;border-radius:14px;background:var(--elevated);border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:24px;box-shadow:0 8px 16px rgba(0,0,0,0.5);">${initials(c.name)}</div>`;
+}
+
+function renderGroupsPanel() {
+  const el = document.getElementById('panel-groups');
+  el.innerHTML = `
+    <div class="admin-panel">
+      <h3>Add a group</h3>
+      <div class="form-grid">
+        <div class="field"><label>Group name</label><input id="g-name" placeholder="e.g. Advanced"></div>
+        <div class="field"><label>Description</label><input id="g-desc" placeholder="One line about this group"></div>
+      </div>
+      <button class="btn btn-primary" id="add-group">Add group</button>
+    </div>
+    <div class="admin-panel">
+      <h3>Existing groups</h3>
+      <div id="groups-list-admin"></div>
+    </div>
+  `;
+  document.getElementById('add-group').addEventListener('click', () => {
+    const name = document.getElementById('g-name').value.trim();
+    const desc = document.getElementById('g-desc').value.trim();
+    if (!name) { toast('Group needs a name'); return; }
+    data.groups.push({ id: uid('g'), name, description: desc });
+    persist(); toast('Group added'); renderGroupsPanel(); renderStudentsPanel();
+  });
+  const list = document.getElementById('groups-list-admin');
+  list.innerHTML = data.groups.map(g => {
+    const count = data.students.filter(s => s.groupId === g.id).length;
+    return `
+      <div class="admin-list-row">
+        <div><b style="font-size:16px;">${g.name}</b> <span class="mono" style="color:var(--dim); font-size:13px;">(${count} students)</span><br><span style="color:var(--dim); font-size:14px;">${g.description}</span></div>
+        <div class="row-actions">
+          <a href="group.html?id=${g.id}" target="_blank" class="btn btn-ghost btn-sm">View page ↗</a>
+          <button class="btn btn-danger btn-sm" data-del-group="${g.id}">Delete</button>
+        </div>
+      </div>`;
+  }).join('') || '<div class="empty">No groups yet.</div>';
+  list.querySelectorAll('[data-del-group]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.delGroup;
+      const inUse = data.students.some(s => s.groupId === id);
+      if (inUse && !confirm('Students are assigned to this group. Delete anyway? They will show as unassigned.')) return;
+      data.groups = data.groups.filter(g => g.id !== id);
+      persist(); toast('Group deleted'); renderGroupsPanel(); renderStudentsPanel();
+    });
+  });
+}
+
+function renderStudentsPanel() {
+  const el = document.getElementById('panel-students');
+  const groupOptions = data.groups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+  el.innerHTML = `
+    <div class="admin-panel">
+      <h3>Add a student</h3>
+      <div class="form-grid">
+        <div class="field"><label>Name</label><input id="s-name" placeholder="Full name"></div>
+        <div class="field"><label>Handle</label><input id="s-handle" placeholder="judge handle"></div>
+        <div class="field"><label>Group</label><select id="s-group">${groupOptions}</select></div>
+        <div class="field"><label>Live Rating Score</label><input id="s-score" type="number" value="0"></div>
+        <div class="field"><label>Photo</label><input id="s-photo" type="file" accept="image/*"></div>
+      </div>
+      <button class="btn btn-primary" id="add-student">Add student</button>
+    </div>
+    <div class="admin-panel">
+      <h3>Roster — Update Live Ratings & Archive Progress</h3>
+      <div id="students-list-admin"></div>
+    </div>
+  `;
+  let pendingPhoto = '';
+  wirePhotoInput(document.getElementById('s-photo'), (dataUrl) => { pendingPhoto = dataUrl; });
+
+  document.getElementById('add-student').addEventListener('click', () => {
+    const name = document.getElementById('s-name').value.trim();
+    if (!name) { toast('Student needs a name'); return; }
+    data.students.push({
+      id: uid('s'),
+      name,
+      handle: document.getElementById('s-handle').value.trim(),
+      groupId: document.getElementById('s-group').value || '',
+      score: Number(document.getElementById('s-score').value) || 0,
+      solved: 0,
+      solvedList: [],
+      photo: pendingPhoto,
+    });
+    persist(); toast('Student added'); renderStudentsPanel();
+  });
+
+  const list = document.getElementById('students-list-admin');
+  if (!data.students.length) {
+    list.innerHTML = '<div class="empty">No students yet.</div>';
+    return;
+  }
+
+  list.innerHTML = data.students.map(s => {
+    const problemTiles = data.problems.map(p => {
+      const isSolved = s.solvedList && s.solvedList.includes(p.id);
+      return `
+        <label class="prob-tile ${isSolved ? 'active' : ''}">
+          <input type="checkbox" class="prob-check-${s.id}" value="${p.id}" ${isSolved ? 'checked' : ''} onchange="this.parentElement.classList.toggle('active', this.checked)">
+          <div style="font-weight:600; font-size:13px;">${p.title}</div>
+          <div style="font-size:11px; color:var(--dim); display:flex; gap:6px; margin-top:4px;">
+            <span class="diff diff-${p.difficulty}">${p.difficulty}</span>
+            <span>${p.category}</span>
+          </div>
+        </label>`;
+    }).join('');
+
+    return `
+    <div class="admin-panel" style="background:rgba(0,0,0,0.15); margin-bottom:24px;">
+      <div style="display:flex; gap:20px; align-items:center; margin-bottom:20px; flex-wrap:wrap;">
+        <div id="preview-${s.id}"></div>
+        <div style="flex:1; min-width:180px;">
+          <div style="font-weight:700; font-size:20px;">${s.name}</div>
+          <div class="mono" style="font-size:13px; color:var(--dim);">${groupName(data, s.groupId)}</div>
+        </div>
+        <input type="file" accept="image/*" id="photo-${s.id}" style="max-width:220px;">
+      </div>
+
+      <div class="form-grid">
+        <div class="field"><label>Name</label><input id="name-${s.id}" value="${s.name}"></div>
+        <div class="field"><label>Handle</label><input id="handle-${s.id}" value="${s.handle||''}"></div>
+        <div class="field"><label>Group</label>
+          <select id="group-${s.id}">${data.groups.map(g => `<option value="${g.id}" ${g.id===s.groupId?'selected':''}>${g.name}</option>`).join('')}</select>
+        </div>
+        <div class="field"><label>Live Rating Score</label><input id="score-${s.id}" type="number" value="${s.score}"></div>
+      </div>
+
+      <div class="field" style="margin-top:12px;">
+        <label>Track Solved Archive Problems (${(s.solvedList||[]).length} Completed)</label>
+        <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap:10px; max-height:220px; overflow-y:auto; border:1px solid var(--line); padding:12px; border-radius:10px; background:rgba(0,0,0,0.2);">
+          ${problemTiles || '<span style="color:var(--dim);font-size:14px;">Add problems to the archive first.</span>'}
+        </div>
+      </div>
+
+      <div class="row-actions" style="flex-wrap:wrap; margin-top: 20px;">
+        <button class="btn btn-primary btn-sm" data-save="${s.id}">Save Student</button>
+        <button class="btn btn-danger btn-sm" data-del="${s.id}">Delete student</button>
+      </div>
+    </div>
+  `}).join('');
+
+  data.students.forEach(s => {
+    document.getElementById('preview-' + s.id).innerHTML = avatarHtml(s.name, s.photo, s.score, 'student-avatar');
+    wirePhotoInput(document.getElementById('photo-' + s.id), (dataUrl) => {
+      s.photo = dataUrl; persist(); toast('Photo updated'); renderStudentsPanel();
+    });
+  });
+
+  list.querySelectorAll('[data-save]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.save;
+      const s = studentById(data, id);
+      s.name = document.getElementById('name-'+id).value.trim() || s.name;
+      s.handle = document.getElementById('handle-'+id).value.trim();
+      s.groupId = document.getElementById('group-'+id).value;
+      s.score = Number(document.getElementById('score-'+id).value) || 0;
+      
+      const checkedBoxes = Array.from(document.querySelectorAll(`.prob-check-${id}:checked`)).map(cb => cb.value);
+      s.solvedList = checkedBoxes;
+      s.solved = checkedBoxes.length;
+
+      persist(); toast('Saved ' + s.name); renderStudentsPanel();
+    });
+  });
+
+  list.querySelectorAll('[data-del]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!confirm('Delete this student? This cannot be undone.')) return;
+      data.students = data.students.filter(s => s.id !== btn.dataset.del);
+      persist(); toast('Student deleted'); renderStudentsPanel();
+    });
+  });
+}
+
+function renderContestsPanel() {
+  const el = document.getElementById('panel-contests');
+  el.innerHTML = `
+    <div class="admin-panel">
+      <h3>Log a new contest (Ranks Only)</h3>
+      <p style="margin-bottom:20px;">Log finishing ranks for Hall of Fame tracking. Group metrics and graphs rely on live student ratings, not these static logs.</p>
+      <div class="form-grid">
+        <div class="field"><label>Contest name</label><input id="ct-name" placeholder="e.g. Summer Cup 2026"></div>
+        <div class="field"><label>Date</label><input id="ct-date" type="date"></div>
+      </div>
+      <button class="btn btn-primary" id="add-contest">Create contest</button>
+    </div>
+    <div id="contests-list-admin"></div>
+  `;
+  document.getElementById('add-contest').addEventListener('click', () => {
+    const name = document.getElementById('ct-name').value.trim();
+    const date = document.getElementById('ct-date').value || new Date().toISOString().slice(0,10);
+    if (!name) { toast('Contest needs a name'); return; }
+    data.contests.push({ id: uid('c'), name, date, leaderboard: [] });
+    persist(); toast('Contest created'); renderContestsPanel();
+  });
+
+  const list = document.getElementById('contests-list-admin');
+  list.innerHTML = data.contests.map(c => {
+    const studentOptions = data.students.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+    const rows = [...c.leaderboard].sort((a,b) => a.rank - b.rank).map(entry => {
+      const st = studentById(data, entry.studentId);
+      return `
+        <div class="admin-list-row">
+          <div><b style="color:var(--gold);">#${entry.rank}</b> — ${st ? st.name : 'Unknown student'}</div>
+          <button class="btn btn-danger btn-sm" data-del-entry="${c.id}|${entry.studentId}">Remove</button>
+        </div>`;
+    }).join('') || '<div class="empty">No ranks logged yet.</div>';
+
+    return `
+      <div class="admin-panel">
+        <h3>${c.name} <span class="mono" style="font-size:13px; color:var(--dim);">${c.date}</span></h3>
+        <div class="form-grid" style="margin-bottom:16px;">
+          <div class="field"><label>Student</label><select id="entry-student-${c.id}">${studentOptions}</select></div>
+          <div class="field"><label>Finishing Rank</label><input id="entry-rank-${c.id}" type="number" min="1" value="1"></div>
+        </div>
+        <button class="btn btn-ghost btn-sm" data-add-entry="${c.id}" style="margin-bottom:20px;">Add result</button>
+        <div>${rows}</div>
+        <div class="row-actions" style="margin-top:20px;">
+          <button class="btn btn-danger btn-sm" data-del-contest="${c.id}">Delete contest</button>
+        </div>
+      </div>`;
+  }).join('') || '<div class="empty">No contests yet.</div>';
+
+  list.querySelectorAll('[data-add-entry]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const cid = btn.dataset.addEntry;
+      const contest = data.contests.find(c => c.id === cid);
+      const studentId = document.getElementById('entry-student-'+cid).value;
+      const rank = Number(document.getElementById('entry-rank-'+cid).value) || 1;
+      if (!studentId) { toast('Add a student first'); return; }
+      contest.leaderboard = contest.leaderboard.filter(e => e.studentId !== studentId);
+      contest.leaderboard.push({ studentId, rank });
+      persist(); toast('Result added'); renderContestsPanel();
+    });
+  });
+  list.querySelectorAll('[data-del-entry]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [cid, sid] = btn.dataset.delEntry.split('|');
+      const contest = data.contests.find(c => c.id === cid);
+      contest.leaderboard = contest.leaderboard.filter(e => e.studentId !== sid);
+      persist(); toast('Result removed'); renderContestsPanel();
+    });
+  });
+  list.querySelectorAll('[data-del-contest]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!confirm('Delete this contest and all its results?')) return;
+      data.contests = data.contests.filter(c => c.id !== btn.dataset.delContest);
+      persist(); toast('Contest deleted'); renderContestsPanel();
+    });
+  });
+}
+
+function renderProblemsPanel() {
+  const el = document.getElementById('panel-problems');
+  const groupOptions = data.groups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+  el.innerHTML = `
+    <div class="admin-panel">
+      <h3>Add a problem to Archive</h3>
+      <div class="form-grid">
+        <div class="field"><label>Title</label><input id="p-title" placeholder="Problem name"></div>
+        <div class="field"><label>Link</label><input id="p-link" placeholder="https://..."></div>
+        <div class="field"><label>Category / topic</label><input id="p-category" placeholder="e.g. Graphs"></div>
+        <div class="field"><label>Difficulty</label>
+          <select id="p-difficulty"><option>Easy</option><option>Medium</option><option>Hard</option></select>
+        </div>
+        <div class="field"><label>Assign to group</label><select id="p-group">${groupOptions}</select></div>
+      </div>
+      <button class="btn btn-primary" id="add-problem">Add problem</button>
+    </div>
+    <div class="admin-panel">
+      <h3>All problems</h3>
+      <div id="problems-list-admin"></div>
+    </div>
+  `;
+  document.getElementById('add-problem').addEventListener('click', () => {
+    const title = document.getElementById('p-title').value.trim();
+    const link = document.getElementById('p-link').value.trim();
+    if (!title || !link) { toast('Title and link are required'); return; }
+    data.problems.push({
+      id: uid('p'), title, link,
+      category: document.getElementById('p-category').value.trim() || 'General',
+      difficulty: document.getElementById('p-difficulty').value,
+      groupId: document.getElementById('p-group').value || '',
+    });
+    persist(); toast('Problem added'); renderProblemsPanel();
+  });
+  const list = document.getElementById('problems-list-admin');
+  list.innerHTML = data.problems.map(p => `
+    <div class="admin-list-row">
+      <div>
+        <b style="font-size:16px;">${p.title}</b> <span class="diff diff-${p.difficulty}">${p.difficulty}</span><br>
+        <span style="color:var(--dim); font-size:14px; margin-top:4px; display:inline-block;">${p.category} — ${groupName(data,p.groupId)}</span>
+      </div>
+      <div class="row-actions">
+        <button class="btn btn-danger btn-sm" data-del-problem="${p.id}">Delete</button>
+      </div>
+    </div>
+  `).join('') || '<div class="empty">No problems yet.</div>';
+  list.querySelectorAll('[data-del-problem]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      data.problems = data.problems.filter(p => p.id !== btn.dataset.delProblem);
+      persist(); toast('Problem deleted'); renderProblemsPanel();
+    });
+  });
+}
+
+function renderBackupPanel() {
+  const el = document.getElementById('panel-backup');
+  el.innerHTML = `
+    <div class="admin-panel" style="border-color:var(--gold);">
+      <h3 style="color:var(--gold);">Problem Archive Security</h3>
+      <p style="margin-bottom:16px;">Set a password required to click problem links on public pages. Students must enter this code to open the problem. Leave empty for open access.</p>
+      <div class="form-grid">
+        <div class="field"><label>Access Code</label><input type="text" id="prob-code-input" value="${data.settings?.problemCode || ''}" placeholder="e.g., coach123"></div>
+      </div>
+      <button class="btn btn-primary btn-sm" id="save-prob-code">Save Code</button>
+    </div>
+
+    <div class="admin-panel">
+      <h3>Change Admin Password</h3>
+      <div class="form-grid">
+        <div class="field"><label>New password</label><input type="password" id="new-pass"></div>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="save-pass">Update password</button>
+    </div>
+
+    <div class="admin-panel">
+      <h3>Data Backup</h3>
+      <p style="margin-bottom:16px;">Export a backup regularly to keep your academy data safe, or import a previous backup file.</p>
+      <div class="row-actions">
+        <button class="btn btn-ghost btn-sm" id="export-btn">Export backup (.json)</button>
+        <label class="btn btn-ghost btn-sm" style="cursor:pointer;">Import backup<input type="file" id="import-input" accept="application/json" style="display:none;"></label>
+      </div>
+    </div>
+
+    <div class="admin-panel" style="border-color:rgba(225, 72, 61, 0.3);">
+      <h3 style="color:var(--crimson);">Session</h3>
+      <p style="margin-bottom:16px;">Locking removes admin access on this device until the password is entered again.</p>
+      <button class="btn btn-danger btn-sm" id="lock-btn">Lock Dashboard</button>
+    </div>
+  `;
+  document.getElementById('save-prob-code').addEventListener('click', () => {
+    data.settings.problemCode = document.getElementById('prob-code-input').value.trim();
+    persist(); toast('Problem access code updated');
+  });
+  document.getElementById('export-btn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'abdelmajid-cp-backup.json'; a.click();
+    URL.revokeObjectURL(url);
+  });
+  document.getElementById('import-input').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        if (!parsed.students || !parsed.groups) throw new Error('bad shape');
+        data = parsed; if(!data.settings) data.settings = { problemCode: '' }; persist(); toast('Backup imported'); renderAll();
+      } catch (err) {
+        toast('That file could not be read as a backup.');
+      }
+    };
+    reader.readAsText(file);
+  });
+  document.getElementById('save-pass').addEventListener('click', () => {
+    const val = document.getElementById('new-pass').value;
+    if (!val || val.length < 4) { toast('Use at least 4 characters'); return; }
+    localStorage.setItem(ADMIN_PASS_KEY, val);
+    toast('Password updated');
+    document.getElementById('new-pass').value = '';
+  });
+  document.getElementById('lock-btn').addEventListener('click', () => {
+    lockAdmin(); showLocked();
+  });
+}
+</script>
+</body>
+</html>

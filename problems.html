@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Problems — abdelmajid CP</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="site-nav" id="site-nav"></nav>
+
+<header class="page-header">
+  <div class="wrap">
+    <span class="breadcrumb"><a href="index.html">home</a> / problems</span>
+    <h1>Problem Archive</h1>
+    <p style="max-width:60ch;">Every problem assigned so far, tagged by difficulty, topic and group. Select your name to view your completed problems.</p>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    
+    <!-- Student Filter Tracker Header -->
+    <div class="card" style="margin-bottom:24px; padding:18px 24px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; background:var(--elevated);">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <span style="font-weight:600; font-size:14px;">Track Progress As:</span>
+        <select id="user-student-select" style="max-width:240px; padding:6px 10px;">
+          <option value="none">-- Public View (All) --</option>
+        </select>
+      </div>
+      <div id="student-progress-badge" style="font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--dim);"></div>
+    </div>
+
+    <div class="filter-bar" id="diff-filter">
+      <button class="chip active" data-diff="all">All difficulties</button>
+      <button class="chip" data-diff="Easy">Easy</button>
+      <button class="chip" data-diff="Medium">Medium</button>
+      <button class="chip" data-diff="Hard">Hard</button>
+    </div>
+    <div class="filter-bar" id="group-filter"></div>
+    <div class="table-wrap">
+      <table class="board">
+        <thead>
+          <tr><th>Status</th><th>Problem</th><th>Group</th><th>Topic</th><th>Difficulty</th><th></th></tr>
+        </thead>
+        <tbody id="problems-body"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+(async function() {
+  renderNav('problems.html');
+  renderFooter();
+  const { data } = await loadAppData();
+
+  let diffFilter = 'all';
+  let groupFilter = 'all';
+  let activeStudentId = 'none';
+
+  // Populate student selector
+  const studentSelect = document.getElementById('user-student-select');
+  data.students.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.id;
+    opt.textContent = s.name;
+    studentSelect.appendChild(opt);
+  });
+
+  studentSelect.addEventListener('change', (e) => {
+    activeStudentId = e.target.value;
+    updateProgressBadge();
+    renderTable();
+  });
+
+  function updateProgressBadge() {
+    const badge = document.getElementById('student-progress-badge');
+    if (activeStudentId === 'none') {
+      badge.innerHTML = '';
+      return;
+    }
+    const student = studentById(data, activeStudentId);
+    const count = student.solvedList ? student.solvedList.length : (student.solved || 0);
+    const pct = data.problems.length ? Math.round((count / data.problems.length) * 100) : 0;
+    badge.innerHTML = `Completed: <b style="color:var(--gold);">${count}/${data.problems.length}</b> (${pct}%)`;
+  }
+
+  function renderGroupChips() {
+    const chips = [{id:'all', name:'All groups'}, ...data.groups];
+    document.getElementById('group-filter').innerHTML = chips.map(g =>
+      `<button class="chip ${groupFilter===g.id ? 'active':''}" data-group="${g.id}">${g.name}</button>`
+    ).join('');
+    document.querySelectorAll('[data-group]').forEach(btn => {
+      btn.addEventListener('click', () => { groupFilter = btn.dataset.group; renderGroupChips(); renderTable(); });
+    });
+  }
+
+  function renderTable() {
+    const list = data.problems.filter(p =>
+      (diffFilter === 'all' || p.difficulty === diffFilter) &&
+      (groupFilter === 'all' || p.groupId === groupFilter)
+    );
+
+    const activeStudent = activeStudentId !== 'none' ? studentById(data, activeStudentId) : null;
+
+    document.getElementById('problems-body').innerHTML = list.map(p => {
+      const isSolved = activeStudent && activeStudent.solvedList && activeStudent.solvedList.includes(p.id);
+      const statusHtml = isSolved
+        ? `<span class="solved-tag">✓ Solved</span>`
+        : `<span style="color:var(--dim); font-size:12px;">—</span>`;
+
+      return `
+      <tr class="${isSolved ? 'row-solved' : ''}">
+        <td>${statusHtml}</td>
+        <td><a href="${p.link}" target="_blank" rel="noopener" style="font-weight:600;">${p.title}</a></td>
+        <td class="mono" style="color:var(--dim); font-size:13px;">${groupName(data, p.groupId)}</td>
+        <td class="mono" style="color:var(--dim); font-size:13px;">${p.category}</td>
+        <td><span class="diff diff-${p.difficulty}">${p.difficulty}</span></td>
+        <td style="text-align:right;"><a href="${p.link}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Open ↗</a></<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Problems — abdelmajid CP</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="site-nav" id="site-nav"></nav>
+
+<header class="page-header">
+  <div class="wrap">
+    <span class="breadcrumb"><a href="index.html">home</a> / problems</span>
+    <h1>Problem Archive</h1>
+    <p style="max-width:60ch; font-size:16px;">Every problem assigned so far, tagged by difficulty, topic and group. Select your name to view your completed problems.</p>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    
+    <div class="card" style="margin-bottom:32px; padding:24px 28px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; background:var(--elevated);">
+      <div style="display:flex; align-items:center; gap:16px;">
+        <span style="font-weight:600; font-size:15px;">Track Progress As:</span>
+        <select id="user-student-select" style="max-width:260px; padding:10px 14px;">
+          <option value="none">-- Public View (All) --</option>
+        </select>
+      </div>
+      <div id="student-progress-badge" style="font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--dim);"></div>
+    </div>
+
+    <div class="filter-bar" id="diff-filter">
+      <button class="chip active" data-diff="all">All difficulties</button>
+      <button class="chip" data-diff="Easy">Easy</button>
+      <button class="chip" data-diff="Medium">Medium</button>
+      <button class="chip" data-diff="Hard">Hard</button>
+    </div>
+    <div class="filter-bar" id="group-filter"></div>
+    <div class="table-wrap">
+      <table class="board">
+        <thead>
+          <tr><th>Status</th><th>Problem</th><th>Group</th><th>Topic</th><th>Difficulty</th><th></th></tr>
+        </thead>
+        <tbody id="problems-body"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<footer id="site-footer"></footer>
+
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+(async function() {
+  renderNav('problems.html');
+  renderFooter();
+  const { data } = await loadAppData();
+
+  let diffFilter = 'all';
+  let groupFilter = 'all';
+  let activeStudentId = 'none';
+  const probCode = data.settings?.problemCode || '';
+
+  const studentSelect = document.getElementById('user-student-select');
+  data.students.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.id;
+    opt.textContent = s.name;
+    studentSelect.appendChild(opt);
+  });
+
+  studentSelect.addEventListener('change', (e) => {
+    activeStudentId = e.target.value;
+    updateProgressBadge();
+    renderTable();
+  });
+
+  function updateProgressBadge() {
+    const badge = document.getElementById('student-progress-badge');
+    if (activeStudentId === 'none') { badge.innerHTML = ''; return; }
+    const student = studentById(data, activeStudentId);
+    const count = student.solvedList ? student.solvedList.length : (student.solved || 0);
+    const pct = data.problems.length ? Math.round((count / data.problems.length) * 100) : 0;
+    badge.innerHTML = `Completed: <b style="color:var(--gold); font-size:16px;">${count}/${data.problems.length}</b> &nbsp;(${pct}%)`;
+  }
+
+  function renderGroupChips() {
+    const chips = [{id:'all', name:'All groups'}, ...data.groups];
+    document.getElementById('group-filter').innerHTML = chips.map(g =>
+      `<button class="chip ${groupFilter===g.id ? 'active':''}" data-group="${g.id}">${g.name}</button>`
+    ).join('');
+    document.querySelectorAll('[data-group]').forEach(btn => {
+      btn.addEventListener('click', () => { groupFilter = btn.dataset.group; renderGroupChips(); renderTable(); });
+    });
+  }
+
+  function renderTable() {
+    const list = data.problems.filter(p =>
+      (diffFilter === 'all' || p.difficulty === diffFilter) &&
+      (groupFilter === 'all' || p.groupId === groupFilter)
+    );
+
+    const activeStudent = activeStudentId !== 'none' ? studentById(data, activeStudentId) : null;
+
+    document.getElementById('problems-body').innerHTML = list.map(p => {
+      const isSolved = activeStudent && activeStudent.solvedList && activeStudent.solvedList.includes(p.id);
+      const statusHtml = isSolved
+        ? `<span class="solved-tag">✓ Solved</span>`
+        : `<span style="color:var(--line); font-weight:700;">—</span>`;
+
+      return `
+      <tr class="${isSolved ? 'row-solved' : ''}">
+        <td>${statusHtml}</td>
+        <td><a href="javascript:void(0)" onclick="checkProblemCode('${p.link}', '${probCode}')" style="font-weight:600; font-size:15px;">${p.title}</a></td>
+        <td class="mono" style="color:var(--dim); font-size:14px;">${groupName(data, p.groupId)}</td>
+        <td class="mono" style="color:var(--dim); font-size:14px;">${p.category}</td>
+        <td><span class="diff diff-${p.difficulty}">${p.difficulty}</span></td>
+        <td style="text-align:right;"><a href="javascript:void(0)" onclick="checkProblemCode('${p.link}', '${probCode}')" class="btn btn-ghost btn-sm">Open ↗</a></td>
+      </tr>
+    `}).join('') || `<tr><td colspan="6"><div class="empty">No problems match these filters.</div></td></tr>`;
+  }
+
+  document.querySelectorAll('[data-diff]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      diffFilter = btn.dataset.diff;
+      document.querySelectorAll('[data-diff]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderTable();
+    });
+  });
+
+  renderGroupChips();
+  renderTable();
+})();
+</script>
+</body>
+</html>td>
+      </tr>
+    `}).join('') || `<tr><td colspan="6"><div class="empty">No problems match these filters.</div></td></tr>`;
+  }
+
+  document.querySelectorAll('[data-diff]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      diffFilter = btn.dataset.diff;
+      document.querySelectorAll('[data-diff]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderTable();
+    });
+  });
+
+  renderGroupChips();
+  renderTable();
+})();
+</script>
+</body>
+</html>
